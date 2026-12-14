@@ -1,10 +1,25 @@
+SCAN ?= data/scan1
+OUT  ?= reconstructions/$(notdir $(SCAN))
+
 test:
 	@go test -v ./... --cover
 
-projection_check:
-	@GOEXPERIMENT=simd go run ./cmd/projection_check -data data/scan1 -bbox minx,miny,minz,maxx,maxy,maxz -out reconstructions/scan1 -scale 1
+check:
+	@test -z "$$(gofmt -l .)" || (gofmt -l . && false)
+	@go vet ./...
+	@go test ./...
 
-build:
+projection_check:
+	@GOEXPERIMENT=simd go build ./cmd/projection_check
+
+# Without -bbox, projection_check draws the plant cylinder from the scan's metadata.json.
+run_projection_check: projection_check
+	@./projection_check -data $(SCAN) -out $(OUT)/projection_check -scale 1
+
+reconstruction:
 	@GOEXPERIMENT=simd go build ./cmd/reconstruction
 
-.PHONY: test projection_check build
+run_reconstruction: reconstruction
+	@./reconstruction
+
+.PHONY: test check projection_check run_projection_check reconstruction run_reconstruction
