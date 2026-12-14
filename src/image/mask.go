@@ -92,7 +92,7 @@ func (m *Mask) Downsample2() *Mask {
 			}
 
 			if n >= 2 {
-				out.Pixels[y*out.Height+x] = 1
+				out.Pixels[y*out.Width+x] = 1
 			}
 		}
 	}

@@ -94,3 +94,45 @@ func TestDrawLineEndpoints(t *testing.T) {
 	// Lines far outside the image must not hang or panic.
 	m.DrawLine(-100000, -5, 100000, 5, 0, 255, 0)
 }
+
+// Non-square images catch row strides that use Height where Width is meant.
+func TestRGBAtNonSquare(t *testing.T) {
+	m := NewRGB(5, 3)
+	m.Set(4, 2, 10, 20, 30)
+	m.Set(1, 1, 40, 50, 60)
+
+	if r, g, b := m.At(4, 2); r != 10 || g != 20 || b != 30 {
+		t.Fatalf("At(4, 2) = %d %d %d, want 10 20 30", r, g, b)
+	}
+
+	if r, g, b := m.At(1, 1); r != 40 || g != 50 || b != 60 {
+		t.Fatalf("At(1, 1) = %d %d %d, want 40 50 60", r, g, b)
+	}
+}
+
+func TestMaskDownsample2NonSquare(t *testing.T) {
+	// 6x2 mask: only the right-most 2x2 block is foreground.
+	m := NewMask(6, 2)
+	for _, i := range []int{4, 5, 10, 11} {
+		m.Pixels[i] = 1
+	}
+
+	d := m.Downsample2()
+	want := []uint8{0, 0, 1}
+	for i := range want {
+		if d.Pixels[i] != want[i] {
+			t.Fatalf("downsampled mask = %v, want %v", d.Pixels, want)
+		}
+	}
+}
+
+func TestToGrayWeights(t *testing.T) {
+	m := NewRGB(2, 1)
+	m.Set(0, 0, 255, 255, 255)
+	m.Set(1, 0, 0, 255, 0)
+
+	g := m.ToGray()
+	if math.Abs(float64(g.Pixels[0])-1) > 1e-6 || math.Abs(float64(g.Pixels[1])-lumaGreen) > 1e-6 {
+		t.Fatalf("gray = %v, want [1 %v]", g.Pixels, lumaGreen)
+	}
+}

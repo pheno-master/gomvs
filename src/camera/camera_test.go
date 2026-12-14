@@ -55,9 +55,13 @@ func TestLookAtTargetProjectsToCentre(t *testing.T) {
 }
 
 func TestBehindCamera(t *testing.T) {
+	// The camera at z = 0.5 looks down -z at the origin: z = -1 is in front of it, z = +1 behind it.
 	cam := NewCamera(testIntrinsics(), lookAt(vector.Vector3D{X: 0, Y: 0, Z: 0.5}, vector.Vector3D{X: 0, Y: 0, Z: 0}, vector.Vector3D{X: 0, Y: 1, Z: 0}))
-	if _, _, _, ok := cam.Project(vector.Vector3D{X: 0, Y: 0, Z: -1}); ok {
+	if _, _, _, ok := cam.Project(vector.Vector3D{X: 0, Y: 0, Z: 1}); ok {
 		t.Fatal("point behind camera reported visible")
+	}
+	if _, _, _, ok := cam.Project(vector.Vector3D{X: 0, Y: 0, Z: -1}); !ok {
+		t.Fatal("point in front of the camera reported invisible")
 	}
 }
 

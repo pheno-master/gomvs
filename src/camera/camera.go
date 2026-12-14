@@ -84,7 +84,7 @@ func (c Camera) Ray(u, v float64) (origin, dir vector.Vector3D) {
 	return c.Center, c.CamToWorld.TransformDirection(d).Normalize()
 }
 
-// ViewDir is the optical axis (+Z of the camera) in world coordinates.
+// ViewDirection is the optical axis (+Z of the camera) in world coordinates.
 func (c Camera) ViewDirection() vector.Vector3D {
 	return c.CamToWorld.TransformDirection(vector.Vector3D{X: 0, Y: 0, Z: 1}).Normalize()
 }

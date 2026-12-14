@@ -80,6 +80,8 @@ func (m Matrix3x3) Column(col int) vector.Vector3D {
 	}
 }
 
+// IsRotation reports whether m is a proper rotation within eps: orthonormal
+// (m·mᵀ = I) and not a mirror (determinant +1, where a mirror has -1).
 func (m Matrix3x3) IsRotation(eps float64) bool {
 	p := m.Multiply(m.Transpose())
 	id := Identity3x3()
@@ -90,5 +92,5 @@ func (m Matrix3x3) IsRotation(eps float64) bool {
 		}
 	}
 
-	return true
+	return math.Abs(m.Determinant()-1) <= eps
 }

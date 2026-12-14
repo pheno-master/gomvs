@@ -17,7 +17,7 @@ type State struct {
 func Run(config Config, dataset *dataset.Dataset) (*State, Timings, error) {
 	return &State{
 		Dataset: dataset,
-	}, nil, nil
+	}, Timings{}, nil
 }
 
 func (s *State) AddFrame(frame *dataset.Frame, config Config) error {

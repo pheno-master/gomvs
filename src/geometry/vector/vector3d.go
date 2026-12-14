@@ -94,14 +94,16 @@ func (v Vector3D) Maximum(other Vector3D) Vector3D {
 }
 
 func (v Vector3D) ApproximatelyEqual(other Vector3D, eps float64) bool {
-	x_diff := math.Abs(v.X - other.X)
-	y_diff := math.Abs(v.Y - other.Y)
-	z_diff := math.Abs(v.Z - other.Z)
+	xDifference := math.Abs(v.X - other.X)
+	yDifference := math.Abs(v.Y - other.Y)
+	zDifference := math.Abs(v.Z - other.Z)
 
-	return x_diff <= eps && y_diff <= eps && z_diff <= eps
+	return xDifference <= eps && yDifference <= eps && zDifference <= eps
 }
 
+// AngleBetween returns the angle between a and b in radians, in [0, π].
+// atan2(|a×b|, a·b) is accurate at every angle; acos of the dot product
+// loses precision near 0 and π (acos(1 - 1e-16) is already 1.5e-8 rad).
 func AngleBetween(a, b Vector3D) float64 {
-	c := a.Normalize().Dot(b.Normalize())
-	return math.Acos(math.Max(-1, math.Min(1, c)))
+	return math.Atan2(a.Cross(b).Norm(), a.Dot(b))
 }

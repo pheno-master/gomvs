@@ -1,4 +1,4 @@
-package parallell
+package parallel
 
 import (
 	"runtime"

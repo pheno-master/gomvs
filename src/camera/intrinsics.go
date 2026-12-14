@@ -32,7 +32,7 @@ func (k Intrinsics) Undistorted() Intrinsics {
 }
 
 // Downsampled2 returns the intrinsics for an image downsampled by 2 with 2x2
-// block averaging (see img.Gray.Downsample2). With pixel centres at integer
+// block averaging (see image.Gray.Downsample2). With pixel centres at integer
 // coordinates, a new pixel i covers old pixels 2i and 2i+1, so
 // c' = (c + 0.5)/2 − 0.5.
 func (k Intrinsics) Downsampled2() Intrinsics {

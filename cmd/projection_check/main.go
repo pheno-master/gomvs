@@ -1,4 +1,4 @@
-// Command projcheck verifies poses, calibration and conventions before any
+// Command projection_check verifies poses, calibration and conventions before any
 // reconstruction. For every frame it draws onto the (undistorted) image:
 //
 //   - the bounding box around the plant (yellow wireframe),
@@ -16,9 +16,11 @@
 //
 // Usage:
 //
-//	projcheck -data scan_dir -bbox minx,miny,minz,maxx,maxy,maxz [-out dir] [-scale 2]
+//	projection_check -data scan_dir [-bbox minx,miny,minz,maxx,maxy,maxz] [-out dir] [-scale 2]
 //
-// Without -bbox, a 20 cm cube is placed at the point the cameras look at.
+// Without -bbox, the box is the plant cylinder the scan was taken with (the
+// scan config's obstacle, stored in metadata.json); without that, a 20 cm
+// cube at the point the cameras look at.
 package main
 
 import (
@@ -39,7 +41,7 @@ import (
 func main() {
 	data := flag.String("data", "", "scan folder (required)")
 	bboxStr := flag.String("bbox", "", "plant box in metres: minx,miny,minz,maxx,maxy,maxz")
-	out := flag.String("out", "", "output folder (default: <data>/projcheck)")
+	out := flag.String("out", "", "output folder (default: <data>/projection_check)")
 	scale := flag.Int("scale", 1, "downsampling factor (power of two)")
 	axis := flag.Float64("axis", 0.05, "length of drawn world axes in metres (0 = off)")
 	warnDeg := flag.Float64("warn", 25, "warn when the box centre is this many degrees off-axis")
@@ -63,18 +65,9 @@ func main() {
 			look.X, look.Y, look.Z, rms*1000)
 	}
 
-	var box aabb.AABB
-	if *bboxStr != "" {
-		box, err = parseBox(*bboxStr)
-		if err != nil {
-			log.Fatal(err)
-		}
-	} else if ok {
-		h := vector.Vector3D{X: 0.1, Y: 0.1, Z: 0.1}
-		box = aabb.AABB{Minimum: look.Subtract(h), Maximum: look.Add(h)}
-		fmt.Println("no -bbox given: using a 20 cm cube at the look-at point")
-	} else {
-		log.Fatal("no -bbox given and the look-at point could not be estimated")
+	box, err := chooseBox(*bboxStr, ds, look, ok)
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	if err := ds.LoadImages(dataset.LoadOptions{Scale: *scale, KeepColor: true}); err != nil {
@@ -82,7 +75,7 @@ func main() {
 	}
 
 	if *out == "" {
-		*out = filepath.Join(ds.Root, "projcheck")
+		*out = filepath.Join(ds.Root, "projection_check")
 	}
 
 	if err := os.MkdirAll(*out, 0o755); err != nil {
@@ -102,7 +95,7 @@ func main() {
 		var px [8][2]int
 		var front [8]bool
 		for i, c := range corners {
-			u, v, d, _ := f.Cam.Project(c)
+			u, v, d, _ := f.Camera.Project(c)
 			px[i] = [2]int{int(math.Round(u)), int(math.Round(v))}
 			front[i] = d > 0
 		}
@@ -120,8 +113,8 @@ func main() {
 				dir     vector.Vector3D
 				r, g, b uint8
 			}{{vector.Vector3D{X: 1}, 255, 0, 0}, {vector.Vector3D{Y: 1}, 0, 255, 0}, {vector.Vector3D{Z: 1}, 0, 80, 255}} {
-				u0, v0, d0, _ := f.Cam.Project(o)
-				u1, v1, d1, _ := f.Cam.Project(a.dir.Scale(*axis))
+				u0, v0, d0, _ := f.Camera.Project(o)
+				u1, v1, d1, _ := f.Camera.Project(a.dir.Scale(*axis))
 				if d0 > 0 && d1 > 0 {
 					canvas.DrawThickLine(int(u0), int(v0), int(u1), int(v1), thick+1, a.r, a.g, a.b)
 				}
@@ -129,12 +122,12 @@ func main() {
 		}
 
 		// Box centre.
-		u, v, d, inside := f.Cam.Project(centre)
+		u, v, d, inside := f.Camera.Project(centre)
 		if d > 0 {
 			canvas.DrawCross(int(math.Round(u)), int(math.Round(v)), 6*thick, 255, 0, 255)
 		}
 
-		angle := f.Cam.AngleTo(centre) * 180 / math.Pi
+		angle := f.Camera.AngleTo(centre) * 180 / math.Pi
 		flag := ""
 		if angle > *warnDeg || !inside {
 			flag = "  <-- check"
@@ -154,6 +147,34 @@ func main() {
 	if warned > 0 {
 		fmt.Printf("%d frame(s) flagged: inspect those images first\n", warned)
 	}
+}
+
+// chooseBox picks the box to draw: -bbox if given, else the plant cylinder
+// from the scan's metadata, else a 20 cm cube at the look-at point.
+func chooseBox(bboxStr string, ds *dataset.Dataset, look vector.Vector3D, lookOK bool) (aabb.AABB, error) {
+	if bboxStr != "" {
+		return parseBox(bboxStr)
+	}
+
+	box, ok, err := ds.PlantBox()
+	if err != nil {
+		return aabb.AABB{}, err
+	}
+
+	if ok {
+		fmt.Printf("plant box from metadata.json: (%.3f, %.3f, %.3f) .. (%.3f, %.3f, %.3f) m\n",
+			box.Minimum.X, box.Minimum.Y, box.Minimum.Z, box.Maximum.X, box.Maximum.Y, box.Maximum.Z)
+		return box, nil
+	}
+
+	if !lookOK {
+		return aabb.AABB{}, fmt.Errorf("no -bbox, no plant cylinder in metadata.json, and the look-at point could not be estimated")
+	}
+
+	fmt.Println("no -bbox and no plant cylinder in metadata.json: using a 20 cm cube at the look-at point")
+	h := vector.Vector3D{X: 0.1, Y: 0.1, Z: 0.1}
+
+	return aabb.AABB{Minimum: look.Subtract(h), Maximum: look.Add(h)}, nil
 }
 
 func parseBox(s string) (aabb.AABB, error) {

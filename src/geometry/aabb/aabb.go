@@ -20,18 +20,20 @@ func EmptyAABB() AABB {
 	}
 }
 
-func (a AABB) Contains(other vector.Vector3D) bool {
-	x_diff := other.X >= a.Minimum.X && other.X <= a.Maximum.X
-	y_diff := other.Y >= a.Minimum.Y && other.Y <= a.Maximum.Y
-	z_diff := other.Z >= a.Minimum.Z && other.Z <= a.Maximum.Z
+// Contains reports whether point lies inside the box (borders included).
+func (a AABB) Contains(point vector.Vector3D) bool {
+	insideX := point.X >= a.Minimum.X && point.X <= a.Maximum.X
+	insideY := point.Y >= a.Minimum.Y && point.Y <= a.Maximum.Y
+	insideZ := point.Z >= a.Minimum.Z && point.Z <= a.Maximum.Z
 
-	return x_diff && y_diff && z_diff
+	return insideX && insideY && insideZ
 }
 
-func (a AABB) Extend(other vector.Vector3D) AABB {
+// Extend returns the smallest box that holds both a and point.
+func (a AABB) Extend(point vector.Vector3D) AABB {
 	return AABB{
-		Minimum: a.Minimum.Minimum(other),
-		Maximum: a.Maximum.Maximum(other),
+		Minimum: a.Minimum.Minimum(point),
+		Maximum: a.Maximum.Maximum(point),
 	}
 }
 
@@ -44,11 +46,11 @@ func (a AABB) Size() vector.Vector3D {
 }
 
 func (a AABB) Valid() bool {
-	x_valid := a.Minimum.X <= a.Maximum.X
-	y_valid := a.Minimum.Y <= a.Maximum.Y
-	z_valid := a.Minimum.Z <= a.Maximum.Z
+	validX := a.Minimum.X <= a.Maximum.X
+	validY := a.Minimum.Y <= a.Maximum.Y
+	validZ := a.Minimum.Z <= a.Maximum.Z
 
-	return x_valid && y_valid && z_valid
+	return validX && validY && validZ
 }
 
 func (a AABB) Corners() [8]vector.Vector3D {

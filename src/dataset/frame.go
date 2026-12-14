@@ -13,7 +13,7 @@ type Frame struct {
 	Stamp     float64
 	ImagePath string // absolute path
 	MaskPath  string // absolute path, empty if none
-	Cam       camera.Camera
+	Camera    camera.Camera
 
 	// Filled by LoadImages.
 	Color *image.RGB // nil unless LoadOptions.KeepColor
@@ -27,7 +27,7 @@ func (f *Frame) load(um *camera.UndistortMap, k camera.Intrinsics, opt LoadOptio
 		return err
 	}
 
-	raw := f.Cam.K
+	raw := f.Camera.K
 	if rgb.Width != raw.Width || rgb.Height != raw.Height {
 		return fmt.Errorf("image is %dx%d, intrinsics say %dx%d", rgb.Width, rgb.Height, raw.Width, raw.Height)
 	}
@@ -62,6 +62,6 @@ func (f *Frame) load(um *camera.UndistortMap, k camera.Intrinsics, opt LoadOptio
 		f.Mask = m
 	}
 
-	f.Cam = f.Cam.WithIntrinsics(k)
+	f.Camera = f.Camera.WithIntrinsics(k)
 	return nil
 }

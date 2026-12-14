@@ -4,21 +4,23 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 
 	"github.com/pheno-master/recon3d/src/camera"
+	"github.com/pheno-master/recon3d/src/geometry/aabb"
 	"github.com/pheno-master/recon3d/src/geometry/matrix"
 	"github.com/pheno-master/recon3d/src/geometry/vector"
-	"github.com/pheno-master/recon3d/src/parallell"
+	"github.com/pheno-master/recon3d/src/parallel"
 )
 
 // Dataset is a full scan.
 type Dataset struct {
-	Root       string
-	Convention string
-	RawIntr    camera.Intrinsics // as calibrated, with distortion
-	Intr       camera.Intrinsics // intrinsics of the loaded images (after LoadImages)
-	Frames     []*Frame
+	Root          string
+	Convention    string
+	RawIntrinsics camera.Intrinsics // as calibrated, with distortion
+	Intrinsics    camera.Intrinsics // intrinsics of the loaded images (after LoadImages)
+	Frames        []*Frame
 }
 
 // Load parses intrinsics.json and poses.json and validates every pose. It
@@ -31,16 +33,16 @@ func Load(root string) (*Dataset, error) {
 
 	ds := &Dataset{Root: root}
 
-	if err := readJSON(filepath.Join(root, "intrinsics.json"), &ds.RawIntr); err != nil {
+	if err := readJSON(filepath.Join(root, "intrinsics.json"), &ds.RawIntrinsics); err != nil {
 		return nil, err
 	}
 
-	k := ds.RawIntr
+	k := ds.RawIntrinsics
 	if k.Fx <= 0 || k.Fy <= 0 || k.Width <= 0 || k.Height <= 0 {
 		return nil, fmt.Errorf("intrinsics.json: invalid values %+v", k)
 	}
 
-	ds.Intr = k
+	ds.Intrinsics = k
 
 	frames, conv, err := readPoses(filepath.Join(root, "poses.json"))
 	if err != nil {
@@ -73,7 +75,7 @@ func Load(root string) (*Dataset, error) {
 			ID:        fj.ID,
 			Stamp:     fj.Stamp,
 			ImagePath: filepath.Join(root, fj.Image),
-			Cam:       camera.NewCamera(k, T),
+			Camera:    camera.NewCamera(k, T),
 		}
 
 		if fj.Mask != "" {
@@ -92,12 +94,15 @@ func validatePose(T matrix.Matrix4x4) error {
 	if T[12] != 0 || T[13] != 0 || T[14] != 0 || T[15] != 1 {
 		return fmt.Errorf("last row is %v, want [0 0 0 1] (matrix transposed?)", T[12:])
 	}
+
 	if !T.Rotation().IsRotation(1e-3) {
 		return fmt.Errorf("rotation part is not a proper rotation (det=%.4f)", T.Rotation().Determinant())
 	}
+
 	if t := T.Translation().Norm(); t > 10 {
 		return fmt.Errorf("camera %.1f m from origin: millimetres instead of metres?", t)
 	}
+
 	return nil
 }
 
@@ -108,21 +113,24 @@ func (d *Dataset) LoadImages(opt LoadOptions) error {
 	if opt.Scale == 0 {
 		opt.Scale = 1
 	}
+
 	if opt.Scale&(opt.Scale-1) != 0 {
 		return fmt.Errorf("scale %d is not a power of two", opt.Scale)
 	}
+
 	var um *camera.UndistortMap
-	if d.RawIntr.HasDistortion() {
-		um = camera.BuildUndistortMap(d.RawIntr)
+	if d.RawIntrinsics.HasDistortion() {
+		um = camera.BuildUndistortMap(d.RawIntrinsics)
 	}
-	k := d.RawIntr.Undistorted()
+
+	k := d.RawIntrinsics.Undistorted()
 	for s := opt.Scale; s > 1; s /= 2 {
 		k = k.Downsampled2()
 	}
 
 	errs := make([]error, len(d.Frames))
 	// Images are decoded in parallel; each worker handles whole frames.
-	parallell.For(len(d.Frames), func(low, high int) {
+	parallel.For(len(d.Frames), func(low, high int) {
 		for i := low; i < high; i++ {
 			errs[i] = d.Frames[i].load(um, k, opt)
 		}
@@ -134,7 +142,7 @@ func (d *Dataset) LoadImages(opt LoadOptions) error {
 		}
 	}
 
-	d.Intr = k
+	d.Intrinsics = k
 	return nil
 }
 
@@ -145,6 +153,7 @@ func (d *Dataset) Subset(ids []int) (*Dataset, error) {
 	for _, f := range d.Frames {
 		byID[f.ID] = f
 	}
+
 	out := *d
 	out.Frames = nil
 	for _, id := range ids {
@@ -152,8 +161,10 @@ func (d *Dataset) Subset(ids []int) (*Dataset, error) {
 		if !ok {
 			return nil, fmt.Errorf("no frame with id %d", id)
 		}
+
 		out.Frames = append(out.Frames, f)
 	}
+
 	return &out, nil
 }
 
@@ -162,8 +173,9 @@ func (d *Dataset) Subset(ids []int) (*Dataset, error) {
 func (d *Dataset) CameraCentres() []vector.Vector3D {
 	c := make([]vector.Vector3D, len(d.Frames))
 	for i, f := range d.Frames {
-		c[i] = f.Cam.Center
+		c[i] = f.Camera.Center
 	}
+
 	return c
 }
 
@@ -174,9 +186,10 @@ func (d *Dataset) EstimateLookAtPoint() (p vector.Vector3D, rmsDist float64, ok 
 	// Minimise Σ |(I - d dᵀ)(p - c)|²  →  [Σ (I - d dᵀ)] p = Σ (I - d dᵀ) c
 	var A matrix.Matrix3x3
 	var b vector.Vector3D
+
 	for _, f := range d.Frames {
-		dir := f.Cam.ViewDirection()
-		c := f.Cam.Center
+		dir := f.Camera.ViewDirection()
+		c := f.Camera.Center
 		P := matrix.Matrix3x3{
 			1 - dir.X*dir.X, -dir.X * dir.Y, -dir.X * dir.Z,
 			-dir.Y * dir.X, 1 - dir.Y*dir.Y, -dir.Y * dir.Z,
@@ -199,11 +212,46 @@ func (d *Dataset) EstimateLookAtPoint() (p vector.Vector3D, rmsDist float64, ok 
 	var sum float64
 
 	for _, f := range d.Frames {
-		dir := f.Cam.ViewDirection()
-		v := p.Subtract(f.Cam.Center)
+		dir := f.Camera.ViewDirection()
+		v := p.Subtract(f.Camera.Center)
 		perp := v.Subtract(dir.Scale(v.Dot(dir)))
 		sum += perp.Norm2()
 	}
 
 	return p, math.Sqrt(sum / float64(len(d.Frames))), true
+}
+
+// PlantBox is the box around the plant cylinder that the scan was taken with
+// (metadata.json, config.obstacle), in the world frame of the poses. ok is
+// false if the scan has no metadata.json or its cylinder is disabled; err is
+// set if the metadata is there but cannot be read.
+func (d *Dataset) PlantBox() (box aabb.AABB, ok bool, err error) {
+	path := filepath.Join(d.Root, "metadata.json")
+	if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
+		return aabb.AABB{}, false, nil
+	}
+
+	var meta struct {
+		Config struct {
+			Obstacle *obstacleJSON `json:"obstacle"`
+		} `json:"config"`
+	}
+
+	if err := readJSON(path, &meta); err != nil {
+		return aabb.AABB{}, false, err
+	}
+
+	o := meta.Config.Obstacle
+	if o == nil || !o.Enabled {
+		return aabb.AABB{}, false, nil
+	}
+
+	if len(o.Center) != 3 || o.Radius <= 0 || o.Height <= 0 {
+		return aabb.AABB{}, false, fmt.Errorf("metadata.json: invalid plant cylinder %+v", *o)
+	}
+
+	c := vector.Vector3D{X: o.Center[0], Y: o.Center[1], Z: o.Center[2]}
+	h := vector.Vector3D{X: o.Radius, Y: o.Radius, Z: o.Height / 2}
+
+	return aabb.AABB{Minimum: c.Subtract(h), Maximum: c.Add(h)}, true, nil
 }

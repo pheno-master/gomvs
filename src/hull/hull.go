@@ -13,7 +13,10 @@ type Hull struct {
 }
 
 func NewHull(grid *volume.Grid[uint8]) *Hull {
-	return &Hull{}
+	return &Hull{
+		Grid: grid,
+		Seen: volume.NewGrid[uint16](grid.GridSpecification),
+	}
 }
 
 func (h *Hull) CarveFrame(frame *dataset.Frame, parameters Parameters) {}

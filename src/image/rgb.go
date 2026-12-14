@@ -3,11 +3,11 @@ package image
 import (
 	"fmt"
 	"image"
+	_ "image/jpeg" // registers the JPEG decoder for image.Decode (PNG is registered by image/png in helpers.go)
 	"os"
 
 	"github.com/pheno-master/recon3d/src/camera"
-	"github.com/pheno-master/recon3d/src/parallell"
-	"github.com/pheno-master/recon3d/src/utils"
+	"github.com/pheno-master/recon3d/src/parallel"
 )
 
 type RGB struct {
@@ -73,7 +73,7 @@ func LoadRGB(path string) (*RGB, error) {
 }
 
 func (m *RGB) At(x, y int) (r, g, b uint8) {
-	i := 3 * (y*m.Height + x)
+	i := 3 * (y*m.Width + x)
 	return m.Pixels[i], m.Pixels[i+1], m.Pixels[i+2]
 }
 
@@ -91,13 +91,21 @@ func (m *RGB) Clone() *RGB {
 	return c
 }
 
+// Luma weights of ITU-R BT.601, used to convert colour to grey.
+const (
+	lumaRed   = 0.299
+	lumaGreen = 0.587
+	lumaBlue  = 0.114
+)
+
+// ToGray converts to grey in [0, 1] with the BT.601 luma weights.
 func (m *RGB) ToGray() *Gray {
 	g := NewGray(m.Width, m.Height)
 
-	parallell.For(m.Height, func(lo, hi int) {
-		for i := lo * m.Width; i < hi*m.Width; i++ {
-			r, gg, b := float32(m.Pixels[3*i]), float32(m.Pixels[3*i+1]), float32(m.Pixels[3*i+2])
-			g.Pixels[i] = (utils.RED_INTENSITY*r + utils.GREEN_INTENSITY*gg + utils.BLUE_INTENSITY*b) / 255
+	parallel.For(m.Height, func(low, high int) {
+		for i := low * m.Width; i < high*m.Width; i++ {
+			red, green, blue := float32(m.Pixels[3*i]), float32(m.Pixels[3*i+1]), float32(m.Pixels[3*i+2])
+			g.Pixels[i] = (lumaRed*red + lumaGreen*green + lumaBlue*blue) / 255
 		}
 	})
 
@@ -106,8 +114,8 @@ func (m *RGB) ToGray() *Gray {
 
 func (m *RGB) Remap(um *camera.UndistortMap) *RGB {
 	out := NewRGB(um.Width, um.Height)
-	parallell.For(um.Height, func(lo, hi int) {
-		for v := lo; v < hi; v++ {
+	parallel.For(um.Height, func(low, high int) {
+		for v := low; v < high; v++ {
 			for u := 0; u < um.Width; u++ {
 				i := v*um.Width + u
 
@@ -202,8 +210,6 @@ func (m *RGB) DrawCross(x, y, s int, r, g, b uint8) {
 	m.DrawThickLine(x-s, y, x+s, y, 3, r, g, b)
 	m.DrawThickLine(x, y-s, x, y+s, 3, r, g, b)
 }
-
-// ---------------------------------------------------------------- saving
 
 func (m *RGB) SavePNG(path string) error {
 	out := image.NewRGBA(image.Rect(0, 0, m.Width, m.Height))
