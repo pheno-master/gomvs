@@ -1,7 +1,0 @@
-package utils
-
-const (
-	RED_INTENSITY   = 0.299
-	GREEN_INTENSITY = 0.587
-	BLUE_INTENSITY  = 0.114
-)

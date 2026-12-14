@@ -136,3 +136,30 @@ func TestToGrayWeights(t *testing.T) {
 		t.Fatalf("gray = %v, want [1 %v]", g.Pixels, lumaGreen)
 	}
 }
+
+// Sources a hair outside the outer pixel centres (as fused multiply-add on
+// arm64 produces) must still sample the border pixels, not leave them black.
+func TestRemapBorderRounding(t *testing.T) {
+	src := NewRGB(3, 2)
+	for i := range src.Pixels {
+		src.Pixels[i] = 100
+	}
+
+	um := &camera.UndistortMap{
+		Width: 2, Height: 1,
+		SourceX: []float32{-1e-6, 2 + 1e-6},
+		SourceY: []float32{-1e-6, 1 + 1e-6},
+	}
+
+	out := src.Remap(um)
+	for i, v := range out.Pixels {
+		if v != 100 {
+			t.Fatalf("byte %d = %d, want 100 (border sample dropped)", i, v)
+		}
+	}
+
+	um.SourceX[0] = -0.6 // more than half a pixel outside: no sample
+	if out := src.Remap(um); out.Pixels[0] != 0 {
+		t.Fatalf("source outside the image sampled: %d", out.Pixels[0])
+	}
+}

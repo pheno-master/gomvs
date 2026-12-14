@@ -120,10 +120,14 @@ func (m *RGB) Remap(um *camera.UndistortMap) *RGB {
 				i := v*um.Width + u
 
 				sx, sy := float64(um.SourceX[i]), float64(um.SourceY[i])
-				if sx < 0 || sy < 0 || sx > float64(m.Width-1) || sy > float64(m.Height-1) {
+				if !insidePixelArea(sx, m.Width) || !insidePixelArea(sy, m.Height) {
 					continue
 				}
 
+				// A source a hair outside the outer pixel centres (rounding,
+				// e.g. fused multiply-add on arm64) samples the border pixel.
+				sx = min(max(sx, 0), float64(m.Width-1))
+				sy = min(max(sy, 0), float64(m.Height-1))
 				x0, y0 := int(sx), int(sy)
 				x1, y1 := min(x0+1, m.Width-1), min(y0+1, m.Height-1)
 				fx, fy := sx-float64(x0), sy-float64(y0)
@@ -144,6 +148,13 @@ func (m *RGB) Remap(um *camera.UndistortMap) *RGB {
 	})
 
 	return out
+}
+
+// insidePixelArea reports whether coordinate c lies on an image of the given
+// size. Pixel centres are at 0 .. size-1, and each pixel covers ±0.5 around
+// its centre (the same convention as camera.ProjectCam).
+func insidePixelArea(c float64, size int) bool {
+	return c >= -0.5 && c < float64(size)-0.5
 }
 
 func (m *RGB) Downsample2() *RGB {
