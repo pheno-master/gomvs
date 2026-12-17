@@ -3,7 +3,7 @@ package aabb
 import (
 	"testing"
 
-	"github.com/pheno-master/recon3d/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
 )
 
 func TestAABB(t *testing.T) {
@@ -29,6 +29,19 @@ func TestAABB(t *testing.T) {
 
 		if nonzero != 1 {
 			t.Fatalf("edge %v is not axis-aligned", e)
+		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	b, err := Parse("-0.22, -0.22, -0.742, 0.22, 0.22, -0.43")
+	if err != nil || b.Minimum.Z != -0.742 || b.Maximum.X != 0.22 {
+		t.Fatalf("parsed %v, %v", b, err)
+	}
+
+	for _, bad := range []string{"1,2,3", "0,0,0,1,1,x", "1,0,0,0,1,1"} {
+		if _, err := Parse(bad); err == nil {
+			t.Fatalf("%q parsed without error", bad)
 		}
 	}
 }

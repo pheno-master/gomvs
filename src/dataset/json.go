@@ -55,7 +55,7 @@ func readPoses(path string) ([]frameJSON, string, error) {
 
 	var arr []frameJSON
 	if err := json.Unmarshal(b, &arr); err != nil {
-		return nil, "", fmt.Errorf("poses.json: %w", err)
+		return nil, "", fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 
 	return arr, "", nil

@@ -3,7 +3,7 @@ package matrix
 import (
 	"math"
 
-	"github.com/pheno-master/recon3d/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
 )
 
 type Matrix4x4 [16]float64

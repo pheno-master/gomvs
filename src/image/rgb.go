@@ -6,8 +6,8 @@ import (
 	_ "image/jpeg" // registers the JPEG decoder for image.Decode (PNG is registered by image/png in helpers.go)
 	"os"
 
-	"github.com/pheno-master/recon3d/src/camera"
-	"github.com/pheno-master/recon3d/src/parallel"
+	"github.com/pheno-master/gomvs/src/camera"
+	"github.com/pheno-master/gomvs/src/parallel"
 )
 
 type RGB struct {

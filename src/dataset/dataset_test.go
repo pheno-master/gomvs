@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pheno-master/recon3d/src/camera"
-	"github.com/pheno-master/recon3d/src/geometry/aabb"
-	"github.com/pheno-master/recon3d/src/geometry/matrix"
-	"github.com/pheno-master/recon3d/src/geometry/vector"
-	"github.com/pheno-master/recon3d/src/image"
+	"github.com/pheno-master/gomvs/src/camera"
+	"github.com/pheno-master/gomvs/src/geometry/aabb"
+	"github.com/pheno-master/gomvs/src/geometry/matrix"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/image"
 )
 
 func lookAt(eye, target, up vector.Vector3D) matrix.Matrix4x4 {

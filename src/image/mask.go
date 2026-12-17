@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/pheno-master/recon3d/src/camera"
+	"github.com/pheno-master/gomvs/src/camera"
 )
 
 type Mask struct {

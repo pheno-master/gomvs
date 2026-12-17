@@ -1,3 +1,3 @@
-module github.com/pheno-master/recon3d
+module github.com/pheno-master/gomvs
 
 go 1.27.4

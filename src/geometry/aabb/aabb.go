@@ -3,7 +3,7 @@ package aabb
 import (
 	"math"
 
-	"github.com/pheno-master/recon3d/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
 )
 
 type AABB struct {

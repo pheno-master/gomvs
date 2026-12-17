@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/pheno-master/recon3d/src/camera"
-	"github.com/pheno-master/recon3d/src/geometry/aabb"
-	"github.com/pheno-master/recon3d/src/geometry/matrix"
-	"github.com/pheno-master/recon3d/src/geometry/vector"
-	"github.com/pheno-master/recon3d/src/parallel"
+	"github.com/pheno-master/gomvs/src/camera"
+	"github.com/pheno-master/gomvs/src/geometry/aabb"
+	"github.com/pheno-master/gomvs/src/geometry/matrix"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/parallel"
 )
 
 // Dataset is a full scan.
@@ -23,9 +23,26 @@ type Dataset struct {
 	Frames        []*Frame
 }
 
+// SourceFiles names the intrinsics and poses files inside a scan folder, e.g.
+// the calibrated intrinsics and the refined poses instead of the captured ones.
+type SourceFiles struct {
+	IntrinsicsFile string
+	PosesFile      string
+}
+
+// DefaultSourceFiles are the files the capture writes.
+func DefaultSourceFiles() SourceFiles {
+	return SourceFiles{IntrinsicsFile: "intrinsics.json", PosesFile: "poses.json"}
+}
+
 // Load parses intrinsics.json and poses.json and validates every pose. It
 // does not read any images; call LoadImages for that.
 func Load(root string) (*Dataset, error) {
+	return LoadFrom(root, DefaultSourceFiles())
+}
+
+// LoadFrom is Load with other intrinsics and poses files.
+func LoadFrom(root string, files SourceFiles) (*Dataset, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -33,31 +50,31 @@ func Load(root string) (*Dataset, error) {
 
 	ds := &Dataset{Root: root}
 
-	if err := readJSON(filepath.Join(root, "intrinsics.json"), &ds.RawIntrinsics); err != nil {
+	if err := readJSON(filepath.Join(root, files.IntrinsicsFile), &ds.RawIntrinsics); err != nil {
 		return nil, err
 	}
 
 	k := ds.RawIntrinsics
 	if k.Fx <= 0 || k.Fy <= 0 || k.Width <= 0 || k.Height <= 0 {
-		return nil, fmt.Errorf("intrinsics.json: invalid values %+v", k)
+		return nil, fmt.Errorf("%s: invalid values %+v", files.IntrinsicsFile, k)
 	}
 
 	ds.Intrinsics = k
 
-	frames, conv, err := readPoses(filepath.Join(root, "poses.json"))
+	frames, conv, err := readPoses(filepath.Join(root, files.PosesFile))
 	if err != nil {
 		return nil, err
 	}
 
 	ds.Convention = conv
 	if len(frames) == 0 {
-		return nil, errors.New("poses.json: no frames")
+		return nil, fmt.Errorf("%s: no frames", files.PosesFile)
 	}
 
 	seen := map[int]bool{}
 	for _, fj := range frames {
 		if seen[fj.ID] {
-			return nil, fmt.Errorf("poses.json: duplicate frame id %d", fj.ID)
+			return nil, fmt.Errorf("%s: duplicate frame id %d", files.PosesFile, fj.ID)
 		}
 
 		seen[fj.ID] = true

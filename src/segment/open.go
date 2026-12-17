@@ -1,6 +1,6 @@
 package segment
 
-import "github.com/pheno-master/recon3d/src/image"
+import "github.com/pheno-master/gomvs/src/image"
 
 // Open is an erosion followed by a dilation: it removes specks smaller than
 // the radius and keeps larger shapes.

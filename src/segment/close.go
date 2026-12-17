@@ -1,6 +1,6 @@
 package segment
 
-import "github.com/pheno-master/recon3d/src/image"
+import "github.com/pheno-master/gomvs/src/image"
 
 // Close is a dilation followed by an erosion: it fills holes and gaps
 // smaller than the radius.

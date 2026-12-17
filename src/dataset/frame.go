@@ -3,8 +3,8 @@ package dataset
 import (
 	"fmt"
 
-	"github.com/pheno-master/recon3d/src/camera"
-	"github.com/pheno-master/recon3d/src/image"
+	"github.com/pheno-master/gomvs/src/camera"
+	"github.com/pheno-master/gomvs/src/image"
 )
 
 // Frame is one captured image with its pose.

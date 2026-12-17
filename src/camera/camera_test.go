@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/pheno-master/recon3d/src/geometry/matrix"
-	"github.com/pheno-master/recon3d/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/geometry/matrix"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
 )
 
 func testIntrinsics() Intrinsics {

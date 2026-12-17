@@ -17,6 +17,7 @@
 // Usage:
 //
 //	projection_check -data scan_dir [-bbox minx,miny,minz,maxx,maxy,maxz] [-out dir] [-scale 2]
+//	                 [-intrinsics intrinsics_calibrated.json] [-poses poses_refined.json]
 //
 // Without -bbox, the box is the plant cylinder the scan was taken with (the
 // scan config's obstacle, stored in metadata.json); without that, a 20 cm
@@ -30,18 +31,18 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
-	"github.com/pheno-master/recon3d/src/dataset"
-	"github.com/pheno-master/recon3d/src/geometry/aabb"
-	"github.com/pheno-master/recon3d/src/geometry/vector"
+	"github.com/pheno-master/gomvs/src/dataset"
+	"github.com/pheno-master/gomvs/src/geometry/aabb"
+	"github.com/pheno-master/gomvs/src/geometry/vector"
 )
 
 func main() {
 	data := flag.String("data", "", "scan folder (required)")
 	bboxStr := flag.String("bbox", "", "plant box in metres: minx,miny,minz,maxx,maxy,maxz")
 	out := flag.String("out", "", "output folder (default: <data>/projection_check)")
+	intrinsicsFile := flag.String("intrinsics", "intrinsics.json", "intrinsics file in the scan folder")
+	posesFile := flag.String("poses", "poses.json", "poses file in the scan folder")
 	scale := flag.Int("scale", 1, "downsampling factor (power of two)")
 	axis := flag.Float64("axis", 0.05, "length of drawn world axes in metres (0 = off)")
 	warnDeg := flag.Float64("warn", 25, "warn when the box centre is this many degrees off-axis")
@@ -52,7 +53,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	ds, err := dataset.Load(*data)
+	ds, err := dataset.LoadFrom(*data, dataset.SourceFiles{IntrinsicsFile: *intrinsicsFile, PosesFile: *posesFile})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func main() {
 // from the scan's metadata, else a 20 cm cube at the look-at point.
 func chooseBox(bboxStr string, ds *dataset.Dataset, look vector.Vector3D, lookOK bool) (aabb.AABB, error) {
 	if bboxStr != "" {
-		return parseBox(bboxStr)
+		return aabb.Parse(bboxStr)
 	}
 
 	box, ok, err := ds.PlantBox()
@@ -175,28 +176,4 @@ func chooseBox(bboxStr string, ds *dataset.Dataset, look vector.Vector3D, lookOK
 	h := vector.Vector3D{X: 0.1, Y: 0.1, Z: 0.1}
 
 	return aabb.AABB{Minimum: look.Subtract(h), Maximum: look.Add(h)}, nil
-}
-
-func parseBox(s string) (aabb.AABB, error) {
-	parts := strings.Split(s, ",")
-	if len(parts) != 6 {
-		return aabb.AABB{}, fmt.Errorf("-bbox needs 6 comma-separated numbers, got %d", len(parts))
-	}
-
-	var v [6]float64
-	for i, p := range parts {
-		f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
-		if err != nil {
-			return aabb.AABB{}, fmt.Errorf("-bbox value %q: %w", p, err)
-		}
-
-		v[i] = f
-	}
-
-	b := aabb.AABB{Minimum: vector.Vector3D{X: v[0], Y: v[1], Z: v[2]}, Maximum: vector.Vector3D{X: v[3], Y: v[4], Z: v[5]}}
-	if !b.Valid() {
-		return aabb.AABB{}, fmt.Errorf("-bbox min must be <= max")
-	}
-
-	return b, nil
 }

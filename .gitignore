@@ -8,5 +8,8 @@
 data/
 reconstructions/
 
-projection_check
-reconstruction
+# built binaries
+/projection_check
+/reconstruction
+/projection_check_jetson
+/reconstruction_jetson
